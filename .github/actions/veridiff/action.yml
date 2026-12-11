@@ -1,0 +1,154 @@
+name: "VeriDiff Deterministic Quality Gate"
+description: "Run VeriDiff Gates 1-3 on a pull request diff, post a PR Markdown summary comment, and push telemetry to the Dashboard API."
+
+inputs:
+  base-ref:
+    description: "Base commit SHA or git ref"
+    required: true
+  head-ref:
+    description: "Head commit SHA or git ref"
+    required: false
+    default: "HEAD"
+  config:
+    description: "Path to veridiff.yml configuration file"
+    required: false
+    default: "veridiff.yml"
+  offline:
+    description: "Run Gate 3 in offline cache-only mode"
+    required: false
+    default: "false"
+  push:
+    description: "Push canonical JSON report to the Dashboard API"
+    required: false
+    default: "false"
+  api-url:
+    description: "VeriDiff Dashboard API base URL"
+    required: false
+    default: ""
+  api-key:
+    description: "Repository-scoped X-API-Key for report ingestion"
+    required: false
+    default: ""
+  strict-push:
+    description: "Fail the CI job if pushing the report to the Dashboard API fails"
+    required: false
+    default: "false"
+  post-comment:
+    description: "Post or update a structured PR Markdown summary comment"
+    required: false
+    default: "true"
+  github-token:
+    description: "GitHub token with pull-requests: write permission"
+    required: false
+    default: "${{ github.token }}"
+
+outputs:
+  exit-code:
+    description: "VeriDiff deterministic exit code (0=PASS, 1=BLOCK, 2=ADVISORY)"
+    value: ${{ steps.run-veridiff.outputs.exit_code }}
+  report-path:
+    description: "Path to generated canonical JSON report"
+    value: ${{ steps.run-veridiff.outputs.report_path }}
+  markdown-path:
+    description: "Path to generated Markdown PR summary"
+    value: ${{ steps.run-veridiff.outputs.markdown_path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Install VeriDiff CLI
+      shell: bash
+      run: |
+        python -m pip install --upgrade pip
+        pip install "${{ github.action_path }}/../../.."
+
+    - name: Execute VeriDiff Gates
+      id: run-veridiff
+      shell: bash
+      env:
+        VERIDIFF_API_URL: ${{ inputs.api-url }}
+        VERIDIFF_API_KEY: ${{ inputs.api-key }}
+      run: |
+        ARGS=(
+          run
+          --base "${{ inputs.base-ref }}"
+          --head "${{ inputs.head-ref }}"
+          --config "${{ inputs.config }}"
+          --repository "${{ github.repository }}"
+          --json veridiff-report.json
+          --markdown veridiff-summary.md
+        )
+        if [[ -n "${{ github.event.pull_request.number }}" ]]; then
+          ARGS+=(--pr-number "${{ github.event.pull_request.number }}")
+        fi
+        if [[ "${{ inputs.offline }}" == "true" ]]; then
+          ARGS+=(--offline)
+        fi
+        if [[ "${{ inputs.push }}" == "true" ]]; then
+          ARGS+=(--push)
+        fi
+        if [[ "${{ inputs.strict-push }}" == "true" ]]; then
+          ARGS+=(--strict-push)
+        fi
+
+        set +e
+        veridiff "${ARGS[@]}"
+        EXIT_CODE=$?
+        set -e
+
+        echo "exit_code=${EXIT_CODE}" >> "$GITHUB_OUTPUT"
+        echo "report_path=veridiff-report.json" >> "$GITHUB_OUTPUT"
+        echo "markdown_path=veridiff-summary.md" >> "$GITHUB_OUTPUT"
+
+    - name: Post or Update PR Summary Comment
+      if: ${{ inputs.post-comment == 'true' && github.event_name == 'pull_request' }}
+      uses: actions/github-script@v7
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          const fs = require('fs');
+          const marker = '<!-- veridiff-pr-summary -->';
+          const body = fs.readFileSync('veridiff-summary.md', 'utf8');
+          const { owner, repo } = context.repo;
+          const issue_number = context.issue.number;
+
+          const { data: comments } = await github.rest.issues.listComments({
+            owner,
+            repo,
+            issue_number,
+            per_page: 100,
+          });
+          const existing = comments.find((c) => c.body && c.body.includes(marker));
+          if (existing) {
+            await github.rest.issues.updateComment({
+              owner,
+              repo,
+              comment_id: existing.id,
+              body,
+            });
+          } else {
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number,
+              body,
+            });
+          }
+
+    - name: Propagate Deterministic Exit Code
+      shell: bash
+      run: |
+        EXIT_CODE="${{ steps.run-veridiff.outputs.exit_code }}"
+        if [[ "$EXIT_CODE" == "1" ]]; then
+          echo "::error::VeriDiff blocked this pull request (exit code 1)."
+          exit 1
+        elif [[ "$EXIT_CODE" == "2" ]]; then
+          echo "::warning::VeriDiff emitted advisory findings (exit code 2)."
+          exit 0
+        fi
+        exit 0

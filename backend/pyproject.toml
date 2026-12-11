@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "veridiff-backend"
+version = "0.1.0"
+description = "Dual-mode FastAPI + SQLAlchemy ingestion and query API for VeriDiff Dashboard."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14.0",
+    "pydantic>=2.9.0",
+    "psycopg[binary]>=3.2.0",
+]

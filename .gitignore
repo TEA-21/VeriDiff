@@ -3,3 +3,11 @@
 .projectmem/watch.log
 .projectmem/structure.json
 .projectmem
+node_modules/
+dist/
+veridiff.db
+.veridiff_cache.sqlite
+__pycache__/
+*.pyc
+.pytest_cache/
+.playwright-cli/

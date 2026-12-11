@@ -1,0 +1,51 @@
+version: 1
+
+languages:
+  - python
+  - typescript
+
+gates:
+  ast_test_integrity:
+    enabled: true
+    mode: block
+    test_globs:
+      - "tests/**/*.py"
+      - "**/*_test.py"
+      - "**/*.test.ts"
+      - "**/*.spec.ts"
+      - "**/*.test.tsx"
+      - "**/*.spec.tsx"
+
+  protected_contracts:
+    enabled: true
+    mode: block
+    require_codeowners: true
+    protected_paths:
+      - "tests/contracts/**"
+      - "tests/golden/**"
+
+  slopsquatting:
+    enabled: true
+    mode: block
+    block_threshold: 70
+    advisory_threshold: 35
+    enable_tarball_scan: false
+    min_age_days: 30
+
+  mutation_delta:
+    enabled: false
+    mode: advisory
+    min_kill_rate: 0.70
+    max_drop_pct: 5.0
+    timeout_seconds: 120
+
+  clone_and_provenance:
+    enabled: false
+    mode: advisory
+    window_tokens: 25
+    max_delta_pct: 3.0
+
+dashboard:
+  endpoint: "http://localhost:3000"
+  timeout_seconds: 60
+  max_retries: 3

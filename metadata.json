@@ -1,0 +1,5 @@
+{
+  "name": "VeriDiff",
+  "description": "Deterministic zero-LLM CI quality gate and persistent PR telemetry platform guarding against AI-era testwashing, contract drift, and slopsquatting.",
+  "requestFramePermissions": []
+}

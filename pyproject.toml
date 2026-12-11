@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "veridiff"
+version = "0.1.0"
+description = "Deterministic, zero-LLM CI quality gate and persistent PR telemetry engine."
+readme = "veridiff_engineering_build_specification.md"
+requires-python = ">=3.11"
+dependencies = [
+    "tree-sitter>=0.23.0",
+    "tree-sitter-python>=0.23.0",
+    "tree-sitter-typescript>=0.23.0",
+    "PyYAML>=6.0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+]
+
+[project.scripts]
+veridiff = "veridiff.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["veridiff*"]
+
+[tool.setuptools.package-data]
+veridiff = ["data/*.json"]

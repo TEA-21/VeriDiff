@@ -1,0 +1,1 @@
+"""VeriDiff FastAPI backend package."""
